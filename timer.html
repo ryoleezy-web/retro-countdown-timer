@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RETRO COUNTDOWN TIMER</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  /* ========== RESET & BASE ========== */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a12;
+    --screen-bg: #0d1117;
+    --cyan: #00f0ff;
+    --magenta: #ff00ff;
+    --yellow: #ffdd00;
+    --lime: #39ff14;
+    --red: #ff3333;
+    --border: #2a2a4a;
+    --text: #c8c8e0;
+    --glow-cyan: 0 0 10px #00f0ff80, 0 0 30px #00f0ff40;
+    --glow-magenta: 0 0 10px #ff00ff80, 0 0 30px #ff00ff40;
+    --glow-lime: 0 0 10px #39ff1480, 0 0 30px #39ff1440;
+  }
+
+  body {
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse at 50% 30%, #1a1a3e 0%, transparent 70%),
+      repeating-linear-gradient(0deg, transparent, transparent 2px, #ffffff03 2px, #ffffff03 4px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Press Start 2P', monospace;
+    overflow-x: hidden;
+    user-select: none;
+  }
+
+  /* ========== STARFIELD BACKGROUND ========== */
+  .stars {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  }
+  .star {
+    position: absolute;
+    background: white;
+    border-radius: 0;
+    animation: twinkle var(--dur) ease-in-out infinite;
+    animation-delay: var(--delay);
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.2; }
+    50% { opacity: 0.9; }
+  }
+
+  /* ========== CRT CONTAINER ========== */
+  .crt {
+    position: relative; z-index: 1;
+    width: 680px; max-width: 95vw;
+    background: var(--screen-bg);
+    border: 6px solid #1e1e3a;
+    border-radius: 18px;
+    box-shadow:
+      inset 0 0 60px #00000080,
+      0 0 0 4px #0a0a1a,
+      0 0 0 10px #1e1e3a,
+      0 0 0 14px #0a0a1a,
+      0 0 40px #000000aa,
+      0 20px 60px #000000;
+    padding: 32px 28px 28px;
+    overflow: hidden;
+  }
+
+  /* Scanlines overlay */
+  .crt::before {
+    content: '';
+    position: absolute; inset: 0; z-index: 10; pointer-events: none;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      #0000000a 2px,
+      #0000000a 4px
+    );
+    border-radius: 12px;
+  }
+
+  /* Vignette */
+  .crt::after {
+    content: '';
+    position: absolute; inset: 0; z-index: 11; pointer-events: none;
+    border-radius: 12px;
+    background: radial-gradient(ellipse at center, transparent 60%, #00000060 100%);
+  }
+
+  /* ========== SCREEN CONTENT ========== */
+  .screen {
+    position: relative; z-index: 5;
+    display: flex; flex-direction: column; align-items: center;
+  }
+
+  /* ========== DECORATIVE PIXEL CORNERS ========== */
+  .pixel-corner {
+    position: absolute;
+    width: 16px; height: 16px;
+    image-rendering: pixelated;
+    z-index: 6;
+  }
+  .pixel-corner.tl { top: 0; left: 0; border-top: 4px solid var(--cyan); border-left: 4px solid var(--cyan); }
+  .pixel-corner.tr { top: 0; right: 0; border-top: 4px solid var(--magenta); border-right: 4px solid var(--magenta); }
+  .pixel-corner.bl { bottom: 0; left: 0; border-bottom: 4px solid var(--yellow); border-left: 4px solid var(--yellow); }
+  .pixel-corner.br { bottom: 0; right: 0; border-bottom: 4px solid var(--lime); border-right: 4px solid var(--lime); }
+
+  /* ========== TITLE ========== */
+  .title {
+    font-size: 13px;
+    color: var(--cyan);
+    text-shadow: var(--glow-cyan);
+    letter-spacing: 4px;
+    text-align: center;
+    margin-bottom: 6px;
+    image-rendering: pixelated;
+    animation: titlePulse 3s ease-in-out infinite;
+  }
+  @keyframes titlePulse {
+    0%, 100% { opacity: 0.85; }
+    50% { opacity: 1; }
+  }
+
+  .title-sub {
+    font-size: 7px;
+    color: #5a5a8a;
+    letter-spacing: 3px;
+    margin-bottom: 20px;
+  }
+
+  /* ========== DISPLAY ========== */
+  .display-wrapper {
+    position: relative;
+    background: #050510;
+    border: 4px solid #1a1a3a;
+    padding: 20px 30px;
+    margin-bottom: 14px;
+    box-shadow:
+      inset 0 0 30px #000000,
+      0 0 20px #00000080;
+    text-align: center;
+  }
+
+  .display-label {
+    font-size: 7px;
+    color: #4a4a7a;
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+  }
+
+  .time-display {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .digit-group {
+    display: flex;
+    gap: 3px;
+  }
+
+  .digit {
+    background: #0a0a18;
+    border: 3px solid #252550;
+    color: var(--lime);
+    font-family: 'Press Start 2P', monospace;
+    font-size: 52px;
+    padding: 8px 10px;
+    text-shadow: var(--glow-lime);
+    box-shadow: inset 0 0 12px #39ff1420;
+    min-width: 72px;
+    text-align: center;
+    transition: color 0.3s, text-shadow 0.3s, border-color 0.3s;
+    line-height: 1;
+  }
+
+  .digit.warning {
+    color: var(--yellow);
+    text-shadow: 0 0 10px #ffdd0080, 0 0 30px #ffdd0040;
+    border-color: #5a5a20;
+  }
+  .digit.danger {
+    color: var(--red);
+    text-shadow: 0 0 10px #ff333380, 0 0 30px #ff333340;
+    border-color: #5a2020;
+    animation: dangerBlink 0.5s ease-in-out infinite;
+  }
+  @keyframes dangerBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  .separator {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 44px;
+    color: #4a4a8a;
+    padding-bottom: 6px;
+  }
+  .separator.running {
+    animation: sepBlink 1s step-end infinite;
+  }
+  @keyframes sepBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+
+  /* ========== PROGRESS BAR ========== */
+  .progress-container {
+    width: 100%;
+    height: 14px;
+    background: #0a0a18;
+    border: 3px solid #1e1e3a;
+    margin-bottom: 20px;
+    position: relative;
+    box-shadow: inset 0 0 8px #000000;
+  }
+
+  .progress-bar {
+    height: 100%;
+    background: var(--lime);
+    box-shadow: var(--glow-lime);
+    transition: width 0.3s linear;
+    position: relative;
+    image-rendering: pixelated;
+  }
+
+  .progress-bar.warning { background: var(--yellow); box-shadow: 0 0 10px #ffdd0080; }
+  .progress-bar.danger { background: var(--red); box-shadow: 0 0 10px #ff333380; animation: dangerBlink 0.5s ease-in-out infinite; }
+
+  .progress-text {
+    font-size: 7px;
+    color: #5a5a8a;
+    text-align: center;
+    margin-top: 4px;
+  }
+
+  /* ========== INPUT SECTION ========== */
+  .input-section {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .input-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .input-group label {
+    font-size: 7px;
+    color: #5a5a8a;
+    letter-spacing: 1px;
+  }
+
+  .input-group input {
+    width: 64px;
+    padding: 8px 4px;
+    background: #0a0a18;
+    border: 3px solid #2a2a4a;
+    color: var(--cyan);
+    font-family: 'Press Start 2P', monospace;
+    font-size: 16px;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .input-group input:focus {
+    border-color: var(--cyan);
+    box-shadow: var(--glow-cyan);
+  }
+
+  .input-group input::-webkit-inner-spin-button,
+  .input-group input::-webkit-outer-spin-button { opacity: 1; height: 30px; }
+
+  /* ========== BUTTONS ========== */
+  .btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 10px;
+    padding: 12px 20px;
+    border: none;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    position: relative;
+    transition: all 0.1s;
+    color: #0a0a12;
+    image-rendering: pixelated;
+  }
+
+  .btn:active { transform: translateY(2px); }
+
+  /* Pixel button style */
+  .pixel-btn {
+    background: var(--cyan);
+    box-shadow:
+      0 4px 0 #008899,
+      0 6px 0 #00000040;
+    color: #0a0a12;
+  }
+  .pixel-btn:hover { background: #33f5ff; box-shadow: 0 4px 0 #0099aa, 0 6px 0 #00000040, var(--glow-cyan); }
+  .pixel-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #008899, 0 3px 0 #00000040; }
+
+  .pixel-btn.start {
+    background: var(--lime);
+    box-shadow: 0 4px 0 #1a7a0a, 0 6px 0 #00000040;
+  }
+  .pixel-btn.start:hover { background: #5aff33; box-shadow: 0 4px 0 #1a8a0a, 0 6px 0 #00000040, var(--glow-lime); }
+  .pixel-btn.start:active { box-shadow: 0 2px 0 #1a7a0a, 0 3px 0 #00000040; }
+
+  .pixel-btn.pause {
+    background: var(--yellow);
+    box-shadow: 0 4px 0 #888000, 0 6px 0 #00000040;
+  }
+  .pixel-btn.pause:hover { background: #ffee33; box-shadow: 0 4px 0 #999000, 0 6px 0 #00000040, 0 0 10px #ffdd0080; }
+  .pixel-btn.pause:active { box-shadow: 0 2px 0 #888000, 0 3px 0 #00000040; }
+
+  .pixel-btn.reset {
+    background: var(--magenta);
+    box-shadow: 0 4px 0 #880088, 0 6px 0 #00000040;
+  }
+  .pixel-btn.reset:hover { background: #ff33ff; box-shadow: 0 4px 0 #990099, 0 6px 0 #00000040, var(--glow-magenta); }
+  .pixel-btn.reset:active { box-shadow: 0 2px 0 #880088, 0 3px 0 #00000040; }
+
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  .controls {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 16px;
+  }
+
+  /* ========== PRESETS ========== */
+  .presets-section { margin-bottom: 16px; text-align: center; }
+  .presets-label {
+    font-size: 7px;
+    color: #4a4a7a;
+    margin-bottom: 8px;
+    letter-spacing: 2px;
+  }
+  .presets {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .preset-btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px;
+    padding: 8px 12px;
+    background: transparent;
+    border: 2px solid #2a2a4a;
+    color: #7a7aaa;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 1px;
+  }
+  .preset-btn:hover {
+    border-color: var(--cyan);
+    color: var(--cyan);
+    box-shadow: var(--glow-cyan);
+    text-shadow: 0 0 5px #00f0ff;
+  }
+  .preset-btn:active { background: #00f0ff15; }
+  .preset-btn.active {
+    border-color: var(--cyan);
+    color: var(--cyan);
+    background: #00f0ff10;
+  }
+
+  /* ========== ALARM OVERLAY ========== */
+  .alarm-overlay {
+    position: fixed; inset: 0; z-index: 100;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.1s;
+    background: radial-gradient(ellipse at center, #ff000020, #ff000060 60%, #ff0000a0 100%);
+  }
+  .alarm-overlay.active {
+    opacity: 1;
+    animation: alarmFlash 0.2s ease-in-out infinite;
+  }
+  @keyframes alarmFlash {
+    0%, 100% { background: radial-gradient(ellipse at center, #ff000010, #ff000040 60%, #ff000080 100%); }
+    50% { background: radial-gradient(ellipse at center, #ff000040, #ff000080 60%, #ff0000c0 100%); }
+  }
+
+  .alarm-text {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    z-index: 101; pointer-events: none;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 36px;
+    color: #fff;
+    text-shadow: 0 0 20px #ff0000, 0 0 60px #ff0000, 0 0 100px #ff0000;
+    opacity: 0;
+    transition: opacity 0.15s;
+    text-align: center;
+  }
+  .alarm-text.active { opacity: 1; animation: alarmTextPulse 0.3s ease-in-out infinite; }
+  @keyframes alarmTextPulse {
+    0%, 100% { transform: translate(-50%, -50%) scale(1); }
+    50% { transform: translate(-50%, -50%) scale(1.08); }
+  }
+
+  /* ========== SCREEN SHAKE ========== */
+  .shake { animation: shake 0.15s ease-in-out 3; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-6px) rotate(-0.5deg); }
+    75% { transform: translateX(6px) rotate(0.5deg); }
+  }
+
+  /* ========== SOUND TOGGLE ========== */
+  .sound-toggle {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px;
+    background: transparent;
+    border: 2px solid #2a2a4a;
+    color: #5a5a8a;
+    padding: 8px 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+  }
+  .sound-toggle:hover { border-color: #5a5a8a; color: #8a8aaa; }
+  .sound-toggle.muted { border-color: #4a2020; color: #4a2020; }
+
+  /* ========== SHORTCUT HINTS ========== */
+  .shortcuts {
+    font-size: 7px;
+    color: #3a3a5a;
+    text-align: center;
+    margin-top: 14px;
+    letter-spacing: 1px;
+    line-height: 1.8;
+  }
+  .shortcuts span { color: #5a5a8a; }
+
+  /* ========== RESPONSIVE ========== */
+  @media (max-width: 600px) {
+    .crt { padding: 20px 14px 16px; border-width: 4px; }
+    .title { font-size: 10px; }
+    .digit { font-size: 28px; min-width: 40px; padding: 6px 4px; }
+    .separator { font-size: 24px; }
+    .btn { font-size: 8px; padding: 10px 14px; }
+    .preset-btn { font-size: 6px; padding: 6px 10px; }
+    .input-group input { width: 48px; font-size: 12px; padding: 6px 2px; }
+    .input-group label { font-size: 5px; }
+    .controls { gap: 8px; }
+    .alarm-text { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Starfield background -->
+<div class="stars" id="stars"></div>
+
+<!-- Alarm overlay -->
+<div class="alarm-overlay" id="alarmOverlay"></div>
+<div class="alarm-text" id="alarmText">⏰ TIME'S UP! ⏰</div>
+
+<!-- CRT Screen -->
+<div class="crt" id="crt">
+  <div class="screen">
+
+    <!-- Title -->
+    <div class="title">◈ COUNTDOWN ◈</div>
+    <div class="title-sub">RETRO TIMER v1.0</div>
+
+    <!-- Time Display -->
+    <div class="display-wrapper">
+      <div class="display-label">▶ REMAINING TIME</div>
+      <div class="time-display">
+        <div class="digit-group">
+          <span class="digit" id="hourTens">0</span>
+          <span class="digit" id="hourOnes">0</span>
+        </div>
+        <span class="separator" id="sep1">:</span>
+        <div class="digit-group">
+          <span class="digit" id="minTens">0</span>
+          <span class="digit" id="minOnes">0</span>
+        </div>
+        <span class="separator" id="sep2">:</span>
+        <div class="digit-group">
+          <span class="digit" id="secTens">0</span>
+          <span class="digit" id="secOnes">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Progress Bar -->
+    <div class="progress-container">
+      <div class="progress-bar" id="progressBar" style="width: 100%;"></div>
+    </div>
+
+    <!-- Time Input -->
+    <div class="input-section">
+      <div class="input-group">
+        <label>HOURS</label>
+        <input type="number" id="inputHours" min="0" max="99" value="0" maxlength="2">
+      </div>
+      <div class="input-group">
+        <label>MINUTES</label>
+        <input type="number" id="inputMinutes" min="0" max="59" value="5" maxlength="2">
+      </div>
+      <div class="input-group">
+        <label>SECONDS</label>
+        <input type="number" id="inputSeconds" min="0" max="59" value="0" maxlength="2">
+      </div>
+    </div>
+
+    <!-- Presets -->
+    <div class="presets-section">
+      <div class="presets-label">▾ QUICK PRESETS ▾</div>
+      <div class="presets" id="presets">
+        <button class="preset-btn" data-sec="30">30s</button>
+        <button class="preset-btn" data-sec="60">1min</button>
+        <button class="preset-btn" data-sec="180">3min</button>
+        <button class="preset-btn active" data-sec="300">5min</button>
+        <button class="preset-btn" data-sec="600">10min</button>
+        <button class="preset-btn" data-sec="900">15min</button>
+        <button class="preset-btn" data-sec="1800">30min</button>
+        <button class="preset-btn" data-sec="3600">60min</button>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <button class="btn pixel-btn start" id="btnStart" title="Start [Space]">▶ START</button>
+      <button class="btn pixel-btn pause" id="btnPause" title="Pause [Space]" disabled>⏸ PAUSE</button>
+      <button class="btn pixel-btn reset" id="btnReset" title="Reset [R]">↺ RESET</button>
+    </div>
+
+    <!-- Sound Toggle -->
+    <button class="sound-toggle" id="btnSound" title="Toggle Sound [M]">🔊 SOUND: ON</button>
+
+    <!-- Shortcuts -->
+    <div class="shortcuts">
+      <span>SPACE</span> START/PAUSE &nbsp; <span>R</span> RESET &nbsp; <span>M</span> MUTE<br>
+      <span>1-8</span> QUICK PRESET
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function() {
+  // ========== DOM REFS ==========
+  const $ = (s) => document.querySelector(s);
+  const hourTens = $('#hourTens'), hourOnes = $('#hourOnes');
+  const minTens = $('#minTens'), minOnes = $('#minOnes');
+  const secTens = $('#secTens'), secOnes = $('#secOnes');
+  const sep1 = $('#sep1'), sep2 = $('#sep2');
+  const progressBar = $('#progressBar');
+  const inputHours = $('#inputHours'), inputMinutes = $('#inputMinutes'), inputSeconds = $('#inputSeconds');
+  const btnStart = $('#btnStart'), btnPause = $('#btnPause'), btnReset = $('#btnReset');
+  const btnSound = $('#btnSound');
+  const alarmOverlay = $('#alarmOverlay'), alarmText = $('#alarmText');
+  const crt = $('#crt');
+  const presetBtns = document.querySelectorAll('.preset-btn');
+  const allDigits = document.querySelectorAll('.digit');
+
+  // ========== STATE ==========
+  let targetEnd = null;          // Date object: when the timer ends
+  let remainingMs = 5 * 60 * 1000; // current remaining time in ms (default 5min)
+  let totalMs = 5 * 60 * 1000;     // total set time
+  let timerId = null;
+  let soundEnabled = true;
+  let alarmActive = false;
+  let alarmAudioCtx = null;
+  let alarmInterval = null;
+
+  // ========== AUDIO ==========
+  function getAudioCtx() {
+    if (!alarmAudioCtx) alarmAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return alarmAudioCtx;
+  }
+
+  function playBeep(freq, duration, type = 'square', vol = 0.15) {
+    if (!soundEnabled) return;
+    try {
+      const ctx = getAudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(vol, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + duration);
+    } catch(e) { /* audio not available */ }
+  }
+
+  function playAlarmSound() {
+    if (!soundEnabled) return;
+    // 8-bit style alarm pattern
+    const pattern = [
+      [880, 0.08], [0, 0.04], [880, 0.08], [0, 0.04],
+      [1100, 0.08], [0, 0.04], [1100, 0.08], [0, 0.04],
+      [1320, 0.12], [0, 0.06], [1320, 0.12], [0, 0.06],
+      [1100, 0.15], [0, 0.08],
+    ];
+    let t = 0;
+    pattern.forEach(([freq, dur]) => {
+      if (freq > 0) setTimeout(() => playBeep(freq, dur, 'square', 0.18), t * 1000);
+      t += dur;
+    });
+    return t * 1000; // total duration
+  }
+
+  // ========== DISPLAY ==========
+  function padTwo(n) {
+    return String(Math.max(0, Math.min(99, Math.floor(n)))).padStart(2, '0');
+  }
+
+  function updateDisplay(ms) {
+    const totalSec = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    const hh = padTwo(h), mm = padTwo(m), ss = padTwo(s);
+    hourTens.textContent = hh[0]; hourOnes.textContent = hh[1];
+    minTens.textContent = mm[0]; minOnes.textContent = mm[1];
+    secTens.textContent = ss[0]; secOnes.textContent = ss[1];
+
+    // Warning/danger states
+    const ratio = totalMs > 0 ? ms / totalMs : 0;
+    allDigits.forEach(d => {
+      d.classList.remove('warning', 'danger');
+      if (ms <= 30000 && ms > 10000) d.classList.add('warning');
+      if (ms <= 10000 && ms > 0) d.classList.add('danger');
+    });
+
+    // Progress bar
+    const pct = totalMs > 0 ? (ms / totalMs) * 100 : 0;
+    progressBar.style.width = pct + '%';
+    progressBar.classList.remove('warning', 'danger');
+    if (ms <= 30000 && ms > 10000) progressBar.classList.add('warning');
+    if (ms <= 10000 && ms > 0) progressBar.classList.add('danger');
+  }
+
+  // ========== TIMER LOGIC ==========
+  function startTimer() {
+    if (remainingMs <= 0) return;
+    if (alarmActive) stopAlarm();
+    targetEnd = new Date(Date.now() + remainingMs);
+    timerId = setInterval(tick, 50); // 50ms for smooth updates
+    updateUIState('running');
+  }
+
+  function pauseTimer() {
+    if (timerId) {
+      clearInterval(timerId);
+      timerId = null;
+      // Calculate exact remaining
+      remainingMs = targetEnd ? Math.max(0, targetEnd.getTime() - Date.now()) : remainingMs;
+      targetEnd = null;
+      updateDisplay(remainingMs);
+    }
+    updateUIState('paused');
+  }
+
+  function resetTimer() {
+    if (timerId) { clearInterval(timerId); timerId = null; }
+    if (alarmActive) stopAlarm();
+    targetEnd = null;
+    remainingMs = totalMs;
+    updateDisplay(remainingMs);
+    updateUIState('stopped');
+    updateInputs();
+  }
+
+  function tick() {
+    if (!targetEnd) return;
+    const now = Date.now();
+    remainingMs = Math.max(0, targetEnd.getTime() - now);
+    updateDisplay(remainingMs);
+
+    if (remainingMs <= 0) {
+      clearInterval(timerId);
+      timerId = null;
+      targetEnd = null;
+      remainingMs = 0;
+      updateUIState('stopped');
+      triggerAlarm();
+    }
+  }
+
+  function triggerAlarm() {
+    alarmActive = true;
+    alarmOverlay.classList.add('active');
+    alarmText.classList.add('active');
+    crt.classList.add('shake');
+
+    // Play repeating alarm
+    const patternDuration = playAlarmSound();
+    alarmInterval = setInterval(() => {
+      if (alarmActive) playAlarmSound();
+    }, Math.max(patternDuration + 300, 1500));
+
+    // Auto-stop after 15 seconds
+    setTimeout(() => {
+      if (alarmActive) stopAlarm();
+    }, 15000);
+
+    // Stop shake
+    setTimeout(() => crt.classList.remove('shake'), 500);
+  }
+
+  function stopAlarm() {
+    alarmActive = false;
+    alarmOverlay.classList.remove('active');
+    alarmText.classList.remove('active');
+    crt.classList.remove('shake');
+    if (alarmInterval) { clearInterval(alarmInterval); alarmInterval = null; }
+  }
+
+  // ========== UI STATE ==========
+  function updateUIState(state) {
+    switch(state) {
+      case 'running':
+        btnStart.disabled = true;
+        btnPause.disabled = false;
+        btnReset.disabled = false;
+        sep1.classList.add('running');
+        sep2.classList.add('running');
+        inputHours.disabled = true;
+        inputMinutes.disabled = true;
+        inputSeconds.disabled = true;
+        presetBtns.forEach(b => b.disabled = true);
+        break;
+      case 'paused':
+        btnStart.disabled = false;
+        btnPause.disabled = true;
+        btnReset.disabled = false;
+        sep1.classList.remove('running');
+        sep2.classList.remove('running');
+        break;
+      case 'stopped':
+        btnStart.disabled = remainingMs <= 0;
+        btnPause.disabled = true;
+        btnReset.disabled = false;
+        sep1.classList.remove('running');
+        sep2.classList.remove('running');
+        inputHours.disabled = false;
+        inputMinutes.disabled = false;
+        inputSeconds.disabled = false;
+        presetBtns.forEach(b => b.disabled = false);
+        // Remove warning/danger
+        allDigits.forEach(d => d.classList.remove('warning', 'danger'));
+        progressBar.classList.remove('warning', 'danger');
+        break;
+    }
+  }
+
+  // ========== INPUT HANDLING ==========
+  function readInputTime() {
+    let h = parseInt(inputHours.value) || 0;
+    let m = parseInt(inputMinutes.value) || 0;
+    let s = parseInt(inputSeconds.value) || 0;
+    h = Math.max(0, Math.min(99, h));
+    m = Math.max(0, Math.min(59, m));
+    s = Math.max(0, Math.min(59, s));
+    return (h * 3600 + m * 60 + s) * 1000;
+  }
+
+  function syncFromInputs() {
+    if (timerId) return; // don't sync while running
+    totalMs = readInputTime();
+    remainingMs = totalMs;
+    updateDisplay(remainingMs);
+    updateUIState('stopped');
+    updateActivePreset();
+  }
+
+  function updateInputs() {
+    const totalSec = Math.ceil(totalMs / 1000);
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    inputHours.value = h;
+    inputMinutes.value = m;
+    inputSeconds.value = s;
+  }
+
+  function setPreset(sec) {
+    if (timerId) return;
+    totalMs = sec * 1000;
+    remainingMs = totalMs;
+    updateDisplay(remainingMs);
+    updateInputs();
+    updateUIState('stopped');
+    updateActivePreset();
+  }
+
+  function updateActivePreset() {
+    const targetSec = Math.round(totalMs / 1000);
+    presetBtns.forEach(b => {
+      const sec = parseInt(b.dataset.sec);
+      b.classList.toggle('active', sec === targetSec);
+    });
+  }
+
+  // Clamp input values
+  function clampInput(el, min, max) {
+    let v = parseInt(el.value);
+    if (isNaN(v) || v < min) el.value = min;
+    else if (v > max) el.value = max;
+    syncFromInputs();
+  }
+
+  // ========== EVENT LISTENERS ==========
+  btnStart.addEventListener('click', () => {
+    if (timerId) return;
+    if (alarmActive) stopAlarm();
+    if (remainingMs <= 0) {
+      // Reload from inputs
+      totalMs = readInputTime();
+      remainingMs = totalMs;
+      updateDisplay(remainingMs);
+      if (remainingMs <= 0) return;
+    }
+    startTimer();
+  });
+
+  btnPause.addEventListener('click', () => { if (timerId) pauseTimer(); });
+  btnReset.addEventListener('click', resetTimer);
+  btnSound.addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    btnSound.textContent = soundEnabled ? '🔊 SOUND: ON' : '🔇 SOUND: OFF';
+    btnSound.classList.toggle('muted', !soundEnabled);
+    if (!soundEnabled && alarmActive) stopAlarm();
+  });
+
+  // Presets
+  presetBtns.forEach(btn => {
+    btn.addEventListener('click', () => setPreset(parseInt(btn.dataset.sec)));
+  });
+
+  // Input changes
+  inputHours.addEventListener('input', () => clampInput(inputHours, 0, 99));
+  inputMinutes.addEventListener('input', () => clampInput(inputMinutes, 0, 59));
+  inputSeconds.addEventListener('input', () => clampInput(inputSeconds, 0, 59));
+  inputHours.addEventListener('change', syncFromInputs);
+  inputMinutes.addEventListener('change', syncFromInputs);
+  inputSeconds.addEventListener('change', syncFromInputs);
+
+  // ========== KEYBOARD SHORTCUTS ==========
+  document.addEventListener('keydown', (e) => {
+    // Ignore if typing in inputs
+    if (e.target.tagName === 'INPUT' && e.key !== ' ') return;
+
+    switch(e.key.toLowerCase()) {
+      case ' ':
+        e.preventDefault();
+        if (alarmActive) { stopAlarm(); return; }
+        if (timerId) pauseTimer();
+        else {
+          if (remainingMs <= 0) { totalMs = readInputTime(); remainingMs = totalMs; updateDisplay(remainingMs); }
+          if (remainingMs > 0) startTimer();
+        }
+        break;
+      case 'r':
+        e.preventDefault();
+        resetTimer();
+        break;
+      case 'm':
+        e.preventDefault();
+        btnSound.click();
+        break;
+      case '1': e.preventDefault(); setPreset(30); break;
+      case '2': e.preventDefault(); setPreset(60); break;
+      case '3': e.preventDefault(); setPreset(180); break;
+      case '4': e.preventDefault(); setPreset(300); break;
+      case '5': e.preventDefault(); setPreset(600); break;
+      case '6': e.preventDefault(); setPreset(900); break;
+      case '7': e.preventDefault(); setPreset(1800); break;
+      case '8': e.preventDefault(); setPreset(3600); break;
+    }
+  });
+
+  // Click alarm to dismiss
+  alarmText.addEventListener('click', stopAlarm);
+  alarmOverlay.addEventListener('click', stopAlarm);
+
+  // ========== STARFIELD ==========
+  function createStars() {
+    const container = $('#stars');
+    const count = 80;
+    let html = '';
+    for (let i = 0; i < count; i++) {
+      const x = Math.random() * 100;
+      const y = Math.random() * 100;
+      const size = Math.random() * 2 + 1;
+      const dur = Math.random() * 3 + 2;
+      const delay = Math.random() * 5;
+      html += `<div class="star" style="left:${x}%;top:${y}%;width:${size}px;height:${size}px;--dur:${dur}s;--delay:${delay}s;"></div>`;
+    }
+    container.innerHTML = html;
+  }
+  createStars();
+
+  // ========== INIT ==========
+  updateDisplay(remainingMs);
+  updateUIState('stopped');
+  updateInputs();
+})();
+</script>
+</body>
+</html>
